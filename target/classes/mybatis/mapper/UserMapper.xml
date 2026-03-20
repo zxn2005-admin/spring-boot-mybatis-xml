@@ -7,49 +7,128 @@
         <result column="passWord" property="passWord" jdbcType="VARCHAR" />
         <result column="user_sex" property="userSex" javaType="com.neo.enums.UserSexEnum"/>
         <result column="nick_name" property="nickName" jdbcType="VARCHAR" />
+        <result column="avatar" property="avatar" jdbcType="VARCHAR" />
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP" />
     </resultMap>
-    
+
+    <resultMap id="ResultMapWithoutPassword" type="com.neo.model.User" >
+        <id column="id" property="id" jdbcType="BIGINT" />
+        <result column="userName" property="userName" jdbcType="VARCHAR" />
+        <result column="user_sex" property="userSex" javaType="com.neo.enums.UserSexEnum"/>
+        <result column="nick_name" property="nickName" jdbcType="VARCHAR" />
+        <result column="avatar" property="avatar" jdbcType="VARCHAR" />
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP" />
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP" />
+    </resultMap>
+
     <sql id="Base_Column_List" >
-        id, userName, passWord, user_sex, nick_name
+        id, userName, passWord, user_sex, nick_name, avatar, create_time, update_time
     </sql>
 
-    <select id="getAll" resultMap="BaseResultMap"  >
-       SELECT 
-       <include refid="Base_Column_List" />
-	   FROM users
+    <sql id="Column_List_Without_Password" >
+        id, userName, user_sex, nick_name, avatar, create_time, update_time
+    </sql>
+
+    <select id="getAll" resultMap="ResultMapWithoutPassword"  >
+       SELECT
+       <include refid="Column_List_Without_Password" />
+       FROM users
+       ORDER BY create_time DESC
     </select>
 
-    <select id="getOne" parameterType="java.lang.Long" resultMap="BaseResultMap" >
-        SELECT 
-       <include refid="Base_Column_List" />
-	   FROM users
-	   WHERE id = #{id}
+    <select id="getOne" parameterType="java.lang.Long" resultMap="ResultMapWithoutPassword" >
+        SELECT
+       <include refid="Column_List_Without_Password" />
+       FROM users
+       WHERE id = #{id}
     </select>
 
-    <insert id="insert" parameterType="com.neo.model.User" >
-       INSERT INTO 
-       		users
-       		(userName,passWord,user_sex) 
+    <select id="getByUserName" parameterType="java.lang.String" resultMap="BaseResultMap" >
+        SELECT
+       <include refid="Base_Column_List" />
+       FROM users
+       WHERE userName = #{userName}
+    </select>
+
+    <select id="getByUserNames" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM users
+        WHERE userName IN
+        <foreach collection="userNames" item="userName" open="(" separator="," close=")">
+            #{userName}
+        </foreach>
+    </select>
+
+    <select id="getByIdWithPassword" parameterType="java.lang.Long" resultMap="BaseResultMap" >
+        SELECT
+       <include refid="Base_Column_List" />
+       FROM users
+       WHERE id = #{id}
+    </select>
+
+    <select id="search" parameterType="com.neo.dto.UserQueryDTO" resultMap="ResultMapWithoutPassword">
+        SELECT
+        <include refid="Column_List_Without_Password" />
+        FROM users
+        <where>
+            <if test="userName != null and userName != ''">
+                AND userName LIKE CONCAT('%', #{userName}, '%')
+            </if>
+            <if test="userSex != null">
+                AND user_sex = #{userSex}
+            </if>
+            <if test="nickName != null and nickName != ''">
+                AND nick_name LIKE CONCAT('%', #{nickName}, '%')
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.neo.model.User" useGeneratedKeys="true" keyProperty="id">
+       INSERT INTO
+        		users
+        		(userName, passWord, user_sex, nick_name, avatar, create_time, update_time)
        	VALUES
-       		(#{userName}, #{passWord}, #{userSex})
+        		(#{userName}, #{passWord}, #{userSex}, #{nickName}, #{avatar}, NOW(), NOW())
     </insert>
-    
+
+    <insert id="batchInsert">
+        INSERT INTO users
+        (userName, passWord, user_sex, nick_name, avatar, create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userName}, #{item.passWord}, #{item.userSex}, #{item.nickName}, #{item.avatar}, NOW(), NOW())
+        </foreach>
+    </insert>
+
     <update id="update" parameterType="com.neo.model.User" >
-       UPDATE 
-       		users 
-       SET 
-       	<if test="userName != null">userName = #{userName},</if>
-       	<if test="passWord != null">passWord = #{passWord},</if>
-       	nick_name = #{nickName}
-       WHERE 
-       		id = #{id}
+       UPDATE
+        		users
+       SET
+           update_time = NOW()
+           <if test="userName != null">, userName = #{userName}</if>
+           <if test="passWord != null and passWord != ''">, passWord = #{passWord}</if>
+           <if test="userSex != null">, user_sex = #{userSex}</if>
+           <if test="nickName != null">, nick_name = #{nickName}</if>
+           <if test="avatar != null">, avatar = #{avatar}</if>
+       WHERE
+       		 id = #{id}
     </update>
-    
+
     <delete id="delete" parameterType="java.lang.Long" >
        DELETE FROM
-       		 users 
-       WHERE 
-       		 id =#{id}
+       		 users
+       WHERE
+       		 id = #{id}
+    </delete>
+
+    <delete id="batchDelete">
+        DELETE FROM users WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
     </delete>
 
 </mapper>
